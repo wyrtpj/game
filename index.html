@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Этап 1 — Дом ведьмы</title>
+  <style>
+    body { margin:0; overflow:hidden; font-family:'Segoe UI',sans-serif; }
+    #info { position:absolute; bottom:20px; left:50%; transform:translateX(-50%); color:#ccc; font-size:13px; background:rgba(0,0,0,0.65); padding:8px 20px; border-radius:20px; pointer-events:none; user-select:none; letter-spacing:1px; transition:opacity .5s; white-space:nowrap; z-index:2; }
+    #overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.6); opacity:0; transition:opacity .8s; pointer-events:none; cursor:pointer; z-index:10; }
+    #overlay.visible { opacity:1; pointer-events:auto; }
+    #overlay span { color:#ddd; font-size:20px; background:rgba(0,0,0,0.8); padding:14px 36px; border-radius:8px; border:1px solid #555; letter-spacing:2px; }
+    #crosshair { position:absolute; top:50%; left:50%; width:6px; height:6px; background:rgba(255,255,255,0.5); border-radius:50%; transform:translate(-50%,-50%); pointer-events:none; transition:all .15s; z-index:3; }
+    #crosshair.active { background:#ffcc44; width:10px; height:10px; }
+    #crosshair.grab { background:#44ff88; width:14px; height:14px; border-radius:4px; }
+    #tooltip { position:absolute; top:50%; left:50%; transform:translate(-50%,-80px); color:#ffcc44; font-size:13px; text-align:center; pointer-events:none; opacity:0; transition:opacity .2s; text-shadow:0 0 8px rgba(0,0,0,0.8); letter-spacing:1px; white-space:nowrap; z-index:3; }
+    #tooltip.visible { opacity:1; }
+    #hint { position:absolute; bottom:80px; left:50%; transform:translateX(-50%); color:#ffcc44; font-size:15px; text-align:center; pointer-events:none; opacity:0; transition:opacity .5s; text-shadow:0 0 12px rgba(0,0,0,0.9); letter-spacing:1px; z-index:3; background:rgba(0,0,0,0.5); padding:8px 20px; border-radius:16px; }
+    #hint.visible { opacity:1; }
+    .modal { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.7); opacity:0; transition:opacity .6s; pointer-events:none; z-index:20; }
+    .modal.visible { opacity:1; pointer-events:auto; }
+    .modal-content { background:#2a1a0a; color:#d4b896; max-width:500px; padding:30px 36px; border-radius:12px; border:2px solid #8a6a4a; box-shadow:0 0 40px rgba(0,0,0,0.8); font-size:15px; line-height:1.7; position:relative; max-height:80vh; overflow-y:auto; }
+    .modal-content h2 { color:#e8c88a; margin:0 0 12px; font-size:20px; text-align:center; letter-spacing:2px; border-bottom:1px solid #5a4a3a; padding-bottom:10px; }
+    .modal-content h3 { color:#e8c88a; margin:16px 0 8px; font-size:16px; }
+    .modal-content .close-btn { display:block; margin:18px auto 0; padding:8px 28px; background:#5a3a2a; color:#d4b896; border:1px solid #8a6a4a; border-radius:6px; cursor:pointer; font-size:14px; letter-spacing:1px; transition:background .2s; }
+    .modal-content .close-btn:hover { background:#7a4a3a; }
+    .modal-content ul { padding-left:20px; margin:8px 0; }
+    .modal-content li { margin:4px 0; }
+    .modal-content .sig { text-align:right; margin-top:16px; font-style:italic; color:#a88a6a; }
+  </style>
+</head>
+<body>
+  <div id="info">🏚️ Нажмите, чтобы войти</div>
+  <div id="overlay" class="visible"><span>🖱️ Нажмите, чтобы начать</span></div>
+  <div id="crosshair"></div>
+  <div id="tooltip"></div>
+  <div id="hint"></div>
+
+  <div id="letter-modal" class="modal">
+    <div class="modal-content">
+      <h2>📜 Письмо</h2>
+      <p>Здравствуй, пушистый!</p>
+      <p>Срочное дело. Мне нужно, чтобы ты сварил <b>приворотное зелье</b> для одного старого знакомого. Сам понимаешь — возраст, а сердце всё ещё просит праздника&nbsp;😏</p>
+      <p>Все ингредиенты уже разложены по шкафам. Найди <b>Книгу Рецептов</b> в книжном шкафу — там всё написано.</p>
+      <p>И поторопись, до заката!</p>
+      <p class="sig">— Баба Яга ✨</p>
+      <button class="close-btn" id="letter-close">Закрыть</button>
+    </div>
+  </div>
+
+  <div id="recipe-modal" class="modal">
+    <div class="modal-content">
+      <h2>📖 Зелье приворота</h2>
+      <p style="text-align:center;color:#a88a6a;font-size:13px;margin:0 0 12px;">Рецепт из Книги Тёмных Искусств</p>
+      <h3>Ингредиенты:</h3>
+      <ul>
+        <li><span style="color:#ff6666;">●</span> Красная склянка — <b>Кровь дракона</b></li>
+        <li><span style="color:#6688ff;">●</span> Синяя склянка — <b>Слеза феникса</b></li>
+        <li><span style="color:#66cc88;">●</span> Зелёная склянка — <b>Корень мандрагоры</b></li>
+        <li><span style="color:#ddcc44;">●</span> Жёлтая банка — <b>Пыльца единорога</b></li>
+        <li><span style="color:#cc88dd;">●</span> Фиолетовая банка — <b>Лунный камень</b></li>
+      </ul>
+      <h3>Приготовление:</h3>
+      <ol>
+        <li>Влей <b>Кровь дракона</b> в котёл</li>
+        <li>Добавь <b>Слезу феникса</b></li>
+        <li>Брось <b>Корень мандрагоры</b></li>
+        <li>Посыпь <b>Пыльцой единорога</b></li>
+        <li>В конце — <b>Лунный камень</b></li>
+        <li>Помешай и жди зелёного дыма!</li>
+      </ol>
+      <button class="close-btn" id="recipe-close">Закрыть</button>
+    </div>
+  </div>
+
+  <script type="importmap">
+  { "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }}
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+
+    function S(g, m) { const o = new THREE.Mesh(g, m); scene.add(o); return o; }
+    function SG() { const g = new THREE.Group(); scene.add(g); return g; }
+
+    // ─── Scene ────────────────────────────────────────────────────
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a0a18);
+    scene.fog = new THREE.FogExp2(0x0a0a18, 0.025);
+    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 50);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    document.body.appendChild(renderer.domElement);
+
+    // ─── Lights ───────────────────────────────────────────────────
+    const ambientLight = new THREE.AmbientLight(0x886666, 1.2); scene.add(ambientLight);
+    const moonLight = new THREE.DirectionalLight(0xaabbdd, 1.2); moonLight.position.set(-10, 15, -10);
+    moonLight.castShadow = true; moonLight.shadow.mapSize.width = 1024; moonLight.shadow.mapSize.height = 1024;
+    moonLight.shadow.camera.near = 0.5; moonLight.shadow.camera.far = 30;
+    moonLight.shadow.camera.left = -10; moonLight.shadow.camera.right = 10;
+    moonLight.shadow.camera.top = 10; moonLight.shadow.camera.bottom = -10; scene.add(moonLight);
+    const warmFill = new THREE.DirectionalLight(0xffaa66, 0.8); warmFill.position.set(0, 5, 2); scene.add(warmFill);
+    const ceilingLight = new THREE.PointLight(0xffcc88, 1.5, 10); ceilingLight.position.set(0, 3.2, 0); scene.add(ceilingLight);
+    const candleLight = new THREE.PointLight(0xffaa44, 4, 9); candleLight.position.set(0.7, 2.0, 1.2); scene.add(candleLight);
+    const candleLight2 = new THREE.PointLight(0xffaa44, 3, 7); candleLight2.position.set(-0.8, 2.0, 0.8); scene.add(candleLight2);
+    const candleLight3 = new THREE.PointLight(0xffaa44, 2, 5); candleLight3.position.set(-3.5, 2.8, -1.0); scene.add(candleLight3);
+    const fireLight = new THREE.PointLight(0xff4400, 3, 6); fireLight.position.set(0, 0.7, 0.5); scene.add(fireLight);
+    const cabLight = new THREE.PointLight(0xffaa66, 1.0, 5); cabLight.position.set(-3.5, 2.5, -1.5); scene.add(cabLight);
+    const cabLight2 = new THREE.PointLight(0xffaa66, 1.0, 5); cabLight2.position.set(3.5, 2.5, -1.5); scene.add(cabLight2);
+
+    // ─── Ground & exterior ───────────────────────────────────────
+    const ground = S(new THREE.PlaneGeometry(30, 30), new THREE.MeshStandardMaterial({ color: 0x1a2a1a, roughness: 0.95 }));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -0.01; ground.receiveShadow = true;
+
+    const moon = S(new THREE.SphereGeometry(1.2, 16, 16), new THREE.MeshStandardMaterial({ color: 0xeeeecc, emissive: 0x888866, emissiveIntensity: 0.4, roughness: 0.9 }));
+    moon.position.set(-10, 10, -12);
+    const glow = S(new THREE.SphereGeometry(3, 16, 16), new THREE.MeshBasicMaterial({ color: 0x8888cc, transparent: true, opacity: 0.08, side: THREE.DoubleSide }));
+    glow.position.copy(moon.position);
+
+    const starPos = []; for (let i = 0; i < 400; i++) { const t = Math.random() * 6.28, p = Math.acos(2 * Math.random() - 1), r = 25 + Math.random() * 10; starPos.push(Math.sin(p) * Math.cos(t) * r, Math.sin(p) * Math.sin(t) * r, Math.cos(p) * r); }
+    const starG = new THREE.BufferGeometry(); starG.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+    scene.add(new THREE.Points(starG, new THREE.PointsMaterial({ color: 0xffffff, size: 0.08, transparent: true, opacity: 0.7 })));
+
+    function tree(x, z, s) {
+      const g = new THREE.Group();
+      const tr = S(new THREE.CylinderGeometry(0.12 * s, 0.18 * s, 1.5 * s, 6), new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.9 }));
+      tr.position.y = 0.75 * s; tr.castShadow = true; g.add(tr);
+      const c1 = S(new THREE.ConeGeometry(0.8 * s, 1.2 * s, 6), new THREE.MeshStandardMaterial({ color: 0x1a3a1a, roughness: 0.9 }));
+      c1.position.y = 1.5 * s + 0.5 * s; c1.castShadow = true; g.add(c1);
+      const c2 = S(new THREE.ConeGeometry(0.6 * s, 0.8 * s, 6), new THREE.MeshStandardMaterial({ color: 0x1a4a1a, roughness: 0.9 }));
+      c2.position.y = 1.5 * s + 1.1 * s; c2.castShadow = true; g.add(c2);
+      g.position.set(x, 0, z); g.rotation.y = Math.random() * 6; scene.add(g);
+    }
+    for (const p of [[-8, -4, 1.2], [-9, 2, 1], [8, -5, 1.3], [9, 3, .9], [-5, 9, 1.1], [5, 10, 1], [-7, -8, .8], [7, -9, 1.1]]) tree(...p);
+
+    // ─── Room ─────────────────────────────────────────────────────
+    const rW = 8, rD = 8, rH = 3.5;
+    const wMat = new THREE.MeshStandardMaterial({ color: 0x4a3535, roughness: 0.85, side: THREE.DoubleSide });
+    const fMat = new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.95 });
+    const cMat = new THREE.MeshStandardMaterial({ color: 0x2a1a1a, roughness: 0.9, side: THREE.DoubleSide });
+
+    const floor = S(new THREE.PlaneGeometry(rW, rD), fMat); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
+    const ceil = S(new THREE.PlaneGeometry(rW, rD), cMat); ceil.position.y = rH; ceil.rotation.x = Math.PI / 2;
+
+    function wall(w, h, p, ry) { const m = S(new THREE.PlaneGeometry(w, h), wMat); m.position.copy(p); m.rotation.y = ry || 0; m.receiveShadow = true; }
+    wall(rW, rH, new THREE.Vector3(0, rH / 2, -rD / 2), 0);
+    wall(rD, rH, new THREE.Vector3(-rW / 2, rH / 2, 0), Math.PI / 2);
+    wall(rD, rH, new THREE.Vector3(rW / 2, rH / 2, 0), -Math.PI / 2);
+
+    // ─── Door ─────────────────────────────────────────────────────
+    const dFill = new THREE.MeshStandardMaterial({ color: 0x4a3535, roughness: 0.85, side: THREE.DoubleSide });
+    const doorL = S(new THREE.PlaneGeometry(1.7, rH), dFill); doorL.position.set(-1.35, rH / 2, rD / 2); doorL.receiveShadow = true;
+    const doorR = S(new THREE.PlaneGeometry(1.7, rH), dFill); doorR.position.set(1.35, rH / 2, rD / 2); doorR.receiveShadow = true;
+    const doorT = S(new THREE.PlaneGeometry(rW, 1.0), dFill); doorT.position.set(0, rH - 0.5, rD / 2); doorT.receiveShadow = true;
+
+    const dfMat = new THREE.MeshStandardMaterial({ color: 0x5a4a3a, roughness: 0.85 });
+    const dMatS = new THREE.MeshStandardMaterial({ color: 0x6a5a4a, roughness: 0.9, side: THREE.DoubleSide });
+    const dW = 1.0, dH = 2.2;
+    const pL = S(new THREE.BoxGeometry(0.08, dH, 0.08), dfMat); pL.position.set(-dW / 2, dH / 2, rD / 2 + 0.05);
+    const pR = S(new THREE.BoxGeometry(0.08, dH, 0.08), dfMat); pR.position.set(dW / 2, dH / 2, rD / 2 + 0.05);
+    const tB = S(new THREE.BoxGeometry(dW + 0.16, 0.08, 0.1), dfMat); tB.position.set(0, dH, rD / 2 + 0.05);
+
+    const doorPivot = new THREE.Group(); doorPivot.position.set(-dW / 2, 0, rD / 2 + 0.06); scene.add(doorPivot);
+    const dLeaf = S(new THREE.BoxGeometry(dW, dH, 0.04), dMatS); dLeaf.position.set(dW / 2, dH / 2, 0); dLeaf.castShadow = true; doorPivot.add(dLeaf);
+    doorPivot.add(dLeaf);
+    const handle = S(new THREE.SphereGeometry(0.03, 6, 6), new THREE.MeshStandardMaterial({ color: 0xccaa66, metalness: 0.6, roughness: 0.3 }));
+    handle.position.set(dW - 0.1, dH / 2, 0.03); dLeaf.add(handle);
+
+    // ─── Roof ─────────────────────────────────────────────────────
+    const rMat = new THREE.MeshStandardMaterial({ color: 0x3a2a2a, roughness: 0.9, side: THREE.DoubleSide });
+    const oh = 0.6, rY = rH + 1.2, hw = rW / 2 + oh, hd = rD / 2 + oh;
+    function quad(a, b, c, d, m) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z,a.x,a.y,a.z,c.x,c.y,c.z,d.x,d.y,d.z]), 3));
+      g.computeVertexNormals(); const me = new THREE.Mesh(g, m); me.castShadow = true; me.receiveShadow = true; scene.add(me);
+    }
+    quad(new THREE.Vector3(-hw, rH, -hd), new THREE.Vector3(hw, rH, -hd), new THREE.Vector3(hw, rY, 0), new THREE.Vector3(-hw, rY, 0), rMat);
+    quad(new THREE.Vector3(-hw, rY, 0), new THREE.Vector3(hw, rY, 0), new THREE.Vector3(hw, rH, hd), new THREE.Vector3(-hw, rH, hd), rMat);
+    function triV(a, b, c, m) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z]), 3));
+      g.computeVertexNormals(); const me = new THREE.Mesh(g, m); me.castShadow = true; scene.add(me);
+    }
+    triV(new THREE.Vector3(-rW / 2, rH, rD / 2), new THREE.Vector3(rW / 2, rH, rD / 2), new THREE.Vector3(0, rY, rD / 2), rMat);
+    triV(new THREE.Vector3(rW / 2, rH, -rD / 2), new THREE.Vector3(-rW / 2, rH, -rD / 2), new THREE.Vector3(0, rY, -rD / 2), rMat);
+
+    // ─── Planks & Beams ───────────────────────────────────────────
+    const bm = new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.9 });
+    for (let x = -3; x <= 3; x += 2) { const b = S(new THREE.BoxGeometry(0.18, 0.12, rD), bm); b.position.set(x, rH - 0.04, 0); }
+    for (let i = 0; i < 14; i++) {
+      const p = S(new THREE.BoxGeometry(0.12, 0.02, rD * 0.6 + Math.random() * 0.5), new THREE.MeshStandardMaterial({ color: 0x5a4a3a, roughness: 0.95 }));
+      p.position.set(-rW / 2 + 0.4 + i * 0.55, 0.01, 0.5); p.rotation.z = (Math.random() - 0.5) * 0.02;
+    }
+
+    // ─── Table ────────────────────────────────────────────────────
+    const tY = 0.85, tW = 3.2, tD = 1.8;
+    const tMat = new THREE.MeshStandardMaterial({ color: 0x5a4a3a, roughness: 0.85 });
+    const tTop = S(new THREE.BoxGeometry(tW, 0.08, tD), tMat); tTop.position.set(0, tY, 0.5); tTop.castShadow = true; tTop.receiveShadow = true;
+    const tSurf = S(new THREE.PlaneGeometry(tW - 0.4, tD - 0.4), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, side: THREE.DoubleSide }));
+    tSurf.position.set(0, tY + 0.05, 0.5); tSurf.rotation.x = -Math.PI / 2; tSurf.userData.isTable = true;
+    for (const [lx, lz] of [[-tW / 2 + 0.15, -tD / 2 + 0.15], [tW / 2 - 0.15, -tD / 2 + 0.15], [-tW / 2 + 0.15, tD / 2 - 0.15], [tW / 2 - 0.15, tD / 2 - 0.15]]) {
+      const l = S(new THREE.CylinderGeometry(0.07, 0.09, 0.82, 8), new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.9 }));
+      l.position.set(lx, 0.41, lz + 0.5); l.castShadow = true;
+    }
+
+    // ─── Cauldron ─────────────────────────────────────────────────
+    const caY = 1.0;
+    const caMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.3, metalness: 0.7 });
+    const cBody = S(new THREE.SphereGeometry(0.5, 16, 12, 0, 6.28, 0, 1.43), caMat); cBody.position.set(0, caY, 0.5); cBody.scale.y = 0.7; cBody.castShadow = true;
+    const cRim = S(new THREE.TorusGeometry(0.46, 0.045, 8, 20), caMat); cRim.position.set(0, caY + 0.3, 0.5); cRim.rotation.x = Math.PI / 2;
+    const liq = S(new THREE.CircleGeometry(0.38, 16), new THREE.MeshStandardMaterial({ color: 0x44aa66, roughness: 0.3, metalness: 0.2, transparent: true, opacity: 0.85 }));
+    liq.position.set(0, caY + 0.29, 0.5); liq.rotation.x = -Math.PI / 2;
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * 6.28; const cl = S(new THREE.CylinderGeometry(0.025, 0.035, 0.12, 6), caMat); cl.position.set(Math.sin(a) * 0.32, caY - 0.05, 0.5 + Math.cos(a) * 0.32); }
+    const cauldronTarget = S(new THREE.SphereGeometry(0.5, 8, 8), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0 }));
+    cauldronTarget.position.set(0, caY, 0.5); cauldronTarget.userData.isCauldron = true;
+
+    // ─── Bookshelf ────────────────────────────────────────────────
+    const bsG = new THREE.Group(); bsG.position.set(-3.3, 0, -rD / 2 + 0.05); scene.add(bsG);
+    const bsMat = new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.85 });
+    const bsf1 = S(new THREE.BoxGeometry(0.05, 2.4, 0.6), bsMat); bsf1.position.set(-0.55, 1.2, 0); bsG.add(bsf1);
+    const bsf2 = S(new THREE.BoxGeometry(0.05, 2.4, 0.6), bsMat); bsf2.position.set(0.55, 1.2, 0); bsG.add(bsf2);
+    const bsf3 = S(new THREE.BoxGeometry(1.15, 0.05, 0.6), bsMat); bsf3.position.set(0, 2.4, 0); bsG.add(bsf3);
+    const bsf4 = S(new THREE.BoxGeometry(1.15, 0.05, 0.6), bsMat); bsf4.position.set(0, 0, 0); bsG.add(bsf4);
+    const si = new THREE.MeshStandardMaterial({ color: 0x2a1a0a, roughness: 0.95 });
+    const sh1 = S(new THREE.BoxGeometry(1.1, 0.02, 0.55), si); sh1.position.set(0, 0.8, 0); bsG.add(sh1);
+    const sh2 = S(new THREE.BoxGeometry(1.1, 0.02, 0.55), si); sh2.position.set(0, 1.6, 0); bsG.add(sh2);
+
+    const bookMeshes = [];
+    const bookData = [
+      { t: 'Травник', c: 0x6a4a3a, p: [-0.32, 1.22, 0.05], s: [0.1, 0.28, 0.4], r: 0.1 },
+      { t: 'Зелья и яды', c: 0x3a5a3a, p: [-0.1, 1.25, 0.05], s: [0.08, 0.22, 0.38], r: -0.05 },
+      { t: 'Книга Рецептов', c: 0x8a2020, p: [0.15, 1.23, 0.05], s: [0.14, 0.32, 0.42], r: 0, recipe: true },
+      { t: 'История магии', c: 0x4a4a6a, p: [0.38, 1.28, 0.05], s: [0.09, 0.24, 0.36], r: 0.08 },
+      { t: 'Драконоведение', c: 0x5a3a2a, p: [-0.3, 2.02, 0.05], s: [0.1, 0.26, 0.4], r: -0.1 },
+      { t: 'Сны и видения', c: 0x3a4a5a, p: [0.0, 2.05, 0.05], s: [0.08, 0.2, 0.35], r: 0.05 },
+      { t: 'Древние руны', c: 0x6a5a3a, p: [0.3, 2.0, 0.05], s: [0.09, 0.25, 0.38], r: -0.05 },
+    ];
+    for (const bd of bookData) {
+      const bmS = new THREE.MeshStandardMaterial({ roughness: 0.9 }); bmS.color.setHex(bd.c);
+      const b = S(new THREE.BoxGeometry(...bd.s), bmS); b.position.set(...bd.p); b.rotation.z = bd.r; b.castShadow = true;
+      b.userData.isBook = true; b.userData.isRecipeBook = !!bd.recipe; b.userData.title = bd.t;
+      bsG.add(b); bookMeshes.push(b);
+    }
+
+    // ─── Raven cage ───────────────────────────────────────────────
+    const cageG = new THREE.Group(); cageG.position.set(1.2, tY, 0.5); scene.add(cageG);
+    const cageMat = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.5, metalness: 0.4 });
+    const cf = S(new THREE.BoxGeometry(0.7, 0.04, 0.7), cageMat); cf.position.set(0, -0.02, 0); cageG.add(cf);
+    const cr = S(new THREE.BoxGeometry(0.8, 0.04, 0.8), cageMat); cr.position.set(0, 0.9, 0); cageG.add(cr);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.28; const bar = S(new THREE.CylinderGeometry(0.01, 0.01, 0.9, 4), cageMat); bar.position.set(Math.sin(a) * 0.33, 0.45, Math.cos(a) * 0.33); cageG.add(bar); }
+    const perch = S(new THREE.CylinderGeometry(0.015, 0.015, 0.5, 4), new THREE.MeshStandardMaterial({ color: 0x5a4a3a, roughness: 0.9 }));
+    perch.position.set(0, 0.4, 0); perch.rotation.z = Math.PI / 2; cageG.add(perch);
+    const cageDoor = S(new THREE.BoxGeometry(0.25, 0.4, 0.015), cageMat); cageDoor.position.set(0.34, 0.3, 0); cageDoor.rotation.y = 0.5; cageG.add(cageDoor);
+    const perchWorld = new THREE.Vector3(); perch.getWorldPosition(perchWorld);
+
+    // ─── Cat ──────────────────────────────────────────────────────
+    const catMat = new THREE.MeshStandardMaterial({ color: 0xe8a040, roughness: 0.7 });
+    const catG = new THREE.Group(); scene.add(catG);
+    const catB = S(new THREE.CapsuleGeometry(0.2, 0.28, 6, 8), catMat); catB.position.y = 0.22; catB.castShadow = true; catG.add(catB);
+    const lMat = new THREE.MeshStandardMaterial({ color: 0xd49030, roughness: 0.7 });
+    for (const [lx, lz] of [[-0.1, -0.08], [-0.1, 0.08], [0.1, -0.08], [0.1, 0.08]]) {
+      const l = S(new THREE.CylinderGeometry(0.03, 0.035, 0.09, 5), lMat); l.position.set(lx, 0.05, lz); catG.add(l);
+    }
+    const pawM = new THREE.MeshStandardMaterial({ color: 0xe8a040, roughness: 0.7 });
+    for (const side of [-0.1, 0.1]) { const paw = S(new THREE.SphereGeometry(0.04, 6, 6), pawM); paw.position.set(side, 0.01, 0.14); paw.scale.set(1, 0.45, 0.8); catG.add(paw); }
+    const cHead = S(new THREE.SphereGeometry(0.14, 8, 8), catMat); cHead.position.set(0, 0.5, 0.1); cHead.castShadow = true; catG.add(cHead);
+    const nose = S(new THREE.SphereGeometry(0.025, 6, 6), new THREE.MeshStandardMaterial({ color: 0xcc8866, roughness: 0.8 })); nose.position.set(0, 0.48, 0.22); catG.add(nose);
+    for (const side of [-0.09, 0.09]) { const ear = S(new THREE.ConeGeometry(0.05, 0.08, 4), catMat); ear.position.set(side, 0.62, 0.08); ear.rotation.x = -0.3; ear.rotation.z = side * 2; catG.add(ear); }
+    const eyeM2 = new THREE.MeshStandardMaterial({ color: 0x44cc44, emissive: 0x44cc44, emissiveIntensity: 0.6 });
+    for (const s2 of [-0.06, 0.06]) { const e = S(new THREE.SphereGeometry(0.025, 8, 8), eyeM2); e.position.set(s2, 0.52, 0.2); catG.add(e); }
+    const tail = S(new THREE.CylinderGeometry(0.015, 0.03, 0.2, 6), lMat); tail.position.set(0, 0.18, -0.22); tail.rotation.x = 0.5; tail.castShadow = true; catG.add(tail);
+    const hatM = new THREE.MeshStandardMaterial({ color: 0x1a1a2e, roughness: 0.5 });
+    const hB = S(new THREE.CylinderGeometry(0.18, 0.2, 0.02, 12), hatM); hB.position.set(0, 0.64, 0.1); catG.add(hB);
+    const hC = S(new THREE.ConeGeometry(0.12, 0.16, 12), hatM); hC.position.set(0, 0.75, 0.1); catG.add(hC);
+    catG.position.set(-0.9, tY + 0.04, 0.5); catG.rotation.y = 0.15;
+    const CAT_START = { x: -0.9, z: 0.5 }, CAT_LETTER_P = { x: -0.5, z: 0.5 };
+
+    // ─── Raven (starts hidden) ────────────────────────────────────
+    const rMat2 = new THREE.MeshStandardMaterial({ color: 0x1a1a2a, roughness: 0.6, metalness: 0.2 });
+    const rG = new THREE.Group(); rG.visible = false; scene.add(rG);
+    const rLegM = new THREE.MeshStandardMaterial({ color: 0xcc8833, roughness: 0.8 });
+    for (const [lx, lz] of [[-0.035, -0.035], [0.035, -0.035], [-0.035, 0.035], [0.035, 0.035]]) { const rl = S(new THREE.CylinderGeometry(0.01, 0.015, 0.06, 4), rLegM); rl.position.set(lx, 0.03, lz); rG.add(rl); }
+    const rB = S(new THREE.SphereGeometry(0.12, 8, 8), rMat2); rB.position.y = 0.09; rB.scale.set(1, 0.8, 1.3); rB.castShadow = true; rG.add(rB);
+    const rHd = S(new THREE.SphereGeometry(0.07, 8, 8), rMat2); rHd.position.set(0, 0.2, 0.09); rHd.castShadow = true; rG.add(rHd);
+    const beak = S(new THREE.ConeGeometry(0.02, 0.08, 4), rLegM); beak.position.set(0, 0.19, 0.16); beak.rotation.x = 0.2; rG.add(beak);
+    for (const side of [-0.13, 0.13]) { const w = S(new THREE.PlaneGeometry(0.09, 0.06), new THREE.MeshStandardMaterial({ color: 0x222233, roughness: 0.7, side: THREE.DoubleSide })); w.position.set(side, 0.09, 0); w.rotation.z = side * 5; w.rotation.x = 0.3; rG.add(w); }
+    for (const side of [-0.03, 0.03]) { const re = S(new THREE.SphereGeometry(0.01, 6, 6), new THREE.MeshStandardMaterial({ color: 0xff4400, emissive: 0xff2200, emissiveIntensity: 0.3 })); re.position.set(side, 0.22, 0.12); rG.add(re); }
+
+    const ravenEnterPath = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 2.0, 7), new THREE.Vector3(0, 1.8, 5),
+      new THREE.Vector3(-0.3, 1.6, 3), new THREE.Vector3(-0.5, 1.4, 1.5),
+      new THREE.Vector3(-0.5, tY + 0.4, 0.5),
+    ], false, 'catmullrom', 0.5);
+    const ravenCagePath = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.5, tY + 0.4, 0.5),
+      new THREE.Vector3(0.3, 1.2, 0.6), new THREE.Vector3(0.8, 1.0, 0.5),
+      new THREE.Vector3(1.2, tY + 0.4, 0.5),
+    ], false, 'catmullrom', 0.5);
+
+    // ─── Letter ───────────────────────────────────────────────────
+    const lGroup = new THREE.Group(); lGroup.visible = false; scene.add(lGroup);
+    const lPaper = S(new THREE.PlaneGeometry(0.12, 0.08), new THREE.MeshStandardMaterial({ color: 0xd4c8a0, roughness: 0.8, side: THREE.DoubleSide }));
+    lPaper.position.set(0, 0, 0); lGroup.add(lPaper);
+    const seal = S(new THREE.CircleGeometry(0.015, 8), new THREE.MeshStandardMaterial({ color: 0xcc3333, roughness: 0.6 }));
+    seal.position.set(0, 0, 0.001); lGroup.add(seal);
+    lGroup.position.set(-0.5, tY + 0.12, 0.5); lGroup.userData.isLetter = true;
+    const letterMesh = lGroup;
+
+    // ─── Candles ──────────────────────────────────────────────────
+    function makeCandle(x, y, z, s2 = 1) {
+      const c = S(new THREE.CylinderGeometry(0.04 * s2, 0.05 * s2, 0.18 * s2, 8), new THREE.MeshStandardMaterial({ color: 0xeeddcc, roughness: 0.6 }));
+      c.position.set(x, y + 0.09 * s2, z); c.castShadow = true;
+      const f = S(new THREE.ConeGeometry(0.03 * s2, 0.06 * s2, 6), new THREE.MeshStandardMaterial({ color: 0xff6600, emissive: 0xff4400, emissiveIntensity: 0.9, transparent: true, opacity: 0.9 }));
+      f.position.set(x, y + 0.18 * s2 + 0.06 * s2, z); return f;
+    }
+    const flames = []; flames.push(makeCandle(0.7, tY + 0.1, 1.2)); flames.push(makeCandle(-0.65, tY + 0.1, 0.9));
+    flames.push(makeCandle(0.4, tY + 0.1, 0.2, 0.8)); flames.push(makeCandle(-3.7, 2.2, -1.1)); flames.push(makeCandle(3.7, 2.0, -1.8, 0.7));
+
+    // ─── Window ───────────────────────────────────────────────────
+    const wF = S(new THREE.BoxGeometry(1.0, 0.8, 0.06), new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.8 }));
+    wF.position.set(1.5, 1.6, -rD / 2 + 0.04);
+    const wG = S(new THREE.PlaneGeometry(0.85, 0.65), new THREE.MeshStandardMaterial({ color: 0x4466aa, transparent: true, opacity: 0.1, emissive: 0x2244aa, emissiveIntensity: 0.05 }));
+    wG.position.set(1.5, 1.6, -rD / 2 + 0.08);
+    const cM = new THREE.MeshStandardMaterial({ color: 0x3a2a1a });
+    const cH = S(new THREE.BoxGeometry(0.02, 0.55, 0.02), cM); cH.position.set(1.5, 1.6, -rD / 2 + 0.09);
+    const cV = S(new THREE.BoxGeometry(0.7, 0.02, 0.02), cM); cV.position.set(1.5, 1.6, -rD / 2 + 0.09);
+
+    // ─── Cobwebs ──────────────────────────────────────────────────
+    const webM = new THREE.MeshStandardMaterial({ color: 0x666666, transparent: true, opacity: 0.12, side: THREE.DoubleSide });
+    for (let i = 0; i < 4; i++) { const w2 = S(new THREE.RingGeometry(0.04, 0.2, 12), webM); w2.position.set((-3 + Math.random() * 6) * 0.5, rH - 0.3 - Math.random() * 0.3, -rD / 2 + 0.04); w2.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0); }
+
+    // ─── Cabinets ─────────────────────────────────────────────────
+    const cabinets = [];
+    const clickableMeshes = [];
+    const INGREDIENTS = { red: { name: 'Кровь дракона', color: 0xcc4444 }, blue: { name: 'Слеза феникса', color: 0x4466cc }, green: { name: 'Корень мандрагоры', color: 0x44aa66 }, yellow: { name: 'Пыльца единорога', color: 0xccaa44 }, purple: { name: 'Лунный камень', color: 0xaa66cc } };
+
+    function createCabinet(x, z, rotation, itemsData) {
+      const group = new THREE.Group(); group.position.set(x, 0, z); group.rotation.y = rotation; scene.add(group);
+      const cW = 1.2, cH = 2.6, cD = 0.6;
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.9 });
+      const bk = S(new THREE.BoxGeometry(cW, cH, 0.03), bodyMat); bk.position.set(0, cH / 2, -cD / 2 + 0.015); group.add(bk);
+      const sl = S(new THREE.BoxGeometry(0.03, cH, cD), bodyMat); sl.position.set(-cW / 2, cH / 2, 0); group.add(sl);
+      const sr = S(new THREE.BoxGeometry(0.03, cH, cD), bodyMat); sr.position.set(cW / 2, cH / 2, 0); group.add(sr);
+      const tp = S(new THREE.BoxGeometry(cW, 0.03, cD), bodyMat); tp.position.set(0, cH, 0); group.add(tp);
+      const bt = S(new THREE.BoxGeometry(cW, 0.03, cD), bodyMat); bt.position.set(0, 0, 0); group.add(bt);
+      const sm = new THREE.MeshStandardMaterial({ color: 0x2a1a0a, roughness: 0.95 });
+      for (let i = 1; i <= 3; i++) { const sp = S(new THREE.BoxGeometry(cW - 0.06, 0.02, cD - 0.06), sm); sp.position.set(0, i * 0.65, 0); group.add(sp); }
+
+      const groupItems = [];
+      for (const item of itemsData) {
+        let mesh; const ig = INGREDIENTS[item.ingr]; const color = ig ? ig.color : item.color;
+        const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.3, metalness: 0.2, transparent: true, opacity: ig ? 0.7 : 0.7 });
+        if (item.type === 'bottle') {
+          mesh = S(new THREE.CylinderGeometry(0.045, 0.065, 0.18, 8), mat);
+          const cork = S(new THREE.CylinderGeometry(0.035, 0.04, 0.025, 8), new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.9 }));
+          cork.position.set(item.x, item.y + 0.105, item.z || 0); cork.userData.isCork = true; group.add(cork); mesh.userData.cork = cork;
+          if (ig) { const band = S(new THREE.TorusGeometry(0.05, 0.008, 6, 12), new THREE.MeshBasicMaterial({ color: ig.color })); band.position.set(item.x, item.y + 0.06, item.z || 0); band.rotation.x = Math.PI / 2; band.userData.isLabel = true; group.add(band); }
+        } else if (item.type === 'jar') {
+          mesh = S(new THREE.CylinderGeometry(0.05, 0.04, 0.13, 8), mat);
+          if (ig) { const band = S(new THREE.TorusGeometry(0.05, 0.008, 6, 12), new THREE.MeshBasicMaterial({ color: ig.color })); band.position.set(item.x, item.y + 0.04, item.z || 0); band.rotation.x = Math.PI / 2; band.userData.isLabel = true; group.add(band); }
+        }
+        if (mesh) {
+          mesh.position.set(item.x, item.y, item.z || 0); mesh.castShadow = true;
+          mesh.userData.isPickable = true; mesh.userData.originCabinet = group; mesh.userData.originPos = mesh.position.clone();
+          mesh.userData.ingredient = item.ingr; mesh.userData.ingrName = ig ? ig.name : item.ingr;
+          group.add(mesh); groupItems.push(mesh); clickableMeshes.push(mesh);
+        }
+      }
+
+      const dMat2 = new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.85 });
+      const dW2 = cW / 2 - 0.02, dH2 = cH - 0.04;
+      const pLG = new THREE.Group(); pLG.position.set(-cW / 2 + 0.015, dH2 / 2 + 0.02, cD / 2 - 0.015); group.add(pLG);
+      const dL = S(new THREE.BoxGeometry(dW2, dH2, 0.025), dMat2); dL.position.set(0, 0, 0); dL.castShadow = true; pLG.add(dL); clickableMeshes.push(dL);
+      const pRG = new THREE.Group(); pRG.position.set(cW / 2 - 0.015, dH2 / 2 + 0.02, cD / 2 - 0.015); group.add(pRG);
+      const dR = S(new THREE.BoxGeometry(dW2, dH2, 0.025), dMat2); dR.position.set(0, 0, 0); dR.castShadow = true; pRG.add(dR); clickableMeshes.push(dR);
+      const hMat = new THREE.MeshStandardMaterial({ color: 0xccaa66, metalness: 0.6, roughness: 0.3 });
+      const h1 = S(new THREE.SphereGeometry(0.02, 6, 6), hMat); h1.position.set(dW2 - 0.06, 0, 0.02); pLG.add(h1);
+      const h2 = S(new THREE.SphereGeometry(0.02, 6, 6), hMat); h2.position.set(-dW2 + 0.06, 0, 0.02); pRG.add(h2);
+
+      group.children.forEach(c => { if (c.isMesh && !c.userData.isPickable && !c.userData.isCork && !c.userData.isLabel) { c.userData.isCabinetBody = true; clickableMeshes.push(c); } });
+      cabinets.push({ group, pL: pLG, pR: pRG, leftOpen: false, rightOpen: false, targetLeft: 0, targetRight: 0, items: groupItems });
+    }
+
+    createCabinet(-3.7, -2.0, Math.PI / 2, [
+      { type: 'bottle', ingr: 'red', x: -0.3, y: 0.72, z: 0 },
+      { type: 'bottle', ingr: 'blue', x: 0, y: 0.73, z: 0 },
+      { type: 'bottle', ingr: 'green', x: 0.3, y: 0.70, z: 0 },
+      { type: 'jar', ingr: 'yellow', x: -0.25, y: 1.38, z: 0 },
+      { type: 'jar', ingr: 'purple', x: 0.25, y: 1.36, z: 0 },
+      { type: 'herb', ingr: 'herb1', color: 0x55aa55, x: -0.2, y: 1.98, z: 0 },
+      { type: 'skull', ingr: 'skull', color: 0xddccbb, x: 0.15, y: 2.0, z: 0 },
+    ]);
+    createCabinet(3.7, -2.0, -Math.PI / 2, [
+      { type: 'bottle', ingr: 'red', x: -0.3, y: 0.71, z: 0 },
+      { type: 'bottle', ingr: 'blue', x: 0, y: 0.72, z: 0 },
+      { type: 'jar', ingr: 'purple', x: 0.3, y: 0.69, z: 0 },
+      { type: 'bottle', ingr: 'green', x: -0.25, y: 1.37, z: 0 },
+      { type: 'jar', ingr: 'yellow', x: 0.25, y: 1.38, z: 0 },
+      { type: 'herb', ingr: 'herb3', color: 0xaaaa55, x: -0.25, y: 1.98, z: 0 },
+      { type: 'bottle', ingr: 'bottle', color: 0xaa6644, x: 0.3, y: 2.0, z: 0 },
+    ]);
+
+    // ─── State machine ────────────────────────────────────────────
+    const G = { INIT: 0, RAVEN_IN: 1, RAVEN_DROP: 2, RAVEN_CAGE: 3, CAT_WALK: 4, WAIT_LETTER: 5, LETTER_OPEN: 6, FIND_RECIPE: 7, RECIPE_OPEN: 8, DONE: 9 };
+    let state = G.INIT, stateTimer = 0, stateProgress = 0, ravenEnterP = 0, ravenCageP = 0, catWalkP = 0, introTriggered = false, doorForcedOpen = false;
+    const CORRECT_ORDER = ['red', 'blue', 'green', 'yellow', 'purple'];
+    let pouredIndex = 0, wrongPourTimer = 0, successState = false;
+
+    // ─── Controls ─────────────────────────────────────────────────
+    const controls = new PointerLockControls(camera, renderer.domElement);
+    const velocity = new THREE.Vector3(), dir = new THREE.Vector3(), clock = new THREE.Clock();
+    let isLocked = false; const keys = { forward: false, backward: false, left: false, right: false };
+    document.addEventListener('keydown', (e) => {
+      switch (e.code) {
+        case 'KeyW': keys.forward = true; break;
+        case 'KeyS': keys.backward = true; break;
+        case 'KeyA': keys.left = true; break;
+        case 'KeyD': keys.right = true; break;
+        case 'KeyE': if (hoveredCabinet !== null) toggleCabinet(hoveredCabinet); break;
+      }
+    });
+    document.addEventListener('keyup', (e) => {
+      switch (e.code) { case 'KeyW': keys.forward = false; break; case 'KeyS': keys.backward = false; break; case 'KeyA': keys.left = false; break; case 'KeyD': keys.right = false; break; }
+    });
+    controls.addEventListener('lock', () => { isLocked = true; });
+    controls.addEventListener('unlock', () => { isLocked = false; });
+
+    const overlay = document.getElementById('overlay');
+    const infoEl = document.getElementById('info');
+    const crosshair = document.getElementById('crosshair');
+    const tooltip = document.getElementById('tooltip');
+    const hint = document.getElementById('hint');
+
+    function startGame() { overlay.classList.remove('visible'); infoEl.textContent = 'WASD — ходьба · Мышь — осмотр · E — шкафы · ЛКМ — взять'; controls.lock(); }
+    overlay.addEventListener('click', startGame);
+
+    const letterModal = document.getElementById('letter-modal');
+    const recipeModal = document.getElementById('recipe-modal');
+    document.getElementById('letter-close').addEventListener('click', () => {
+      letterModal.classList.remove('visible'); state = G.FIND_RECIPE;
+      infoEl.textContent = '🔍 Найди Книгу Рецептов в книжном шкафу!';
+      hint.textContent = '📖 Поищи книгу с красной обложкой'; hint.classList.add('visible');
+      controls.lock();
+    });
+    document.getElementById('recipe-close').addEventListener('click', () => {
+      recipeModal.classList.remove('visible'); state = G.DONE;
+      infoEl.textContent = '🧪 Вари зелье! Ингредиенты в шкафах';
+      if (pouredIndex < CORRECT_ORDER.length) {
+        hint.textContent = `🧪 Добавь ${INGREDIENTS[CORRECT_ORDER[pouredIndex]].name} (${pouredIndex}/5)`;
+        hint.classList.add('visible');
+      }
+      controls.lock();
+    });
+
+    let hoveredCabinet = null;
+    function toggleCabinet(cab) { cab.targetLeft = cab.leftOpen ? 0 : -Math.PI / 1.8; cab.targetRight = cab.rightOpen ? 0 : Math.PI / 1.8; cab.leftOpen = !cab.leftOpen; cab.rightOpen = !cab.rightOpen; }
+
+    let heldItem = null, pickupCooldown = 0;
+    const smokeParticles = [];
+
+    function emitGreenSmoke(pos) {
+      const smokeMat = new THREE.MeshBasicMaterial({ color: 0x44ff66, transparent: true, opacity: 0.6 });
+      for (let i = 0; i < 25; i++) {
+        const sz = 0.03 + Math.random() * 0.06; const m = new THREE.Mesh(new THREE.SphereGeometry(sz, 4, 4), smokeMat.clone());
+        m.position.copy(pos); m.position.x += (Math.random() - 0.5) * 0.3; m.position.z += (Math.random() - 0.5) * 0.3; m.position.y += Math.random() * 0.2;
+        m.material.opacity = 0.4 + Math.random() * 0.4; scene.add(m);
+        smokeParticles.push({ mesh: m, vel: new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.3 + Math.random() * 0.5, (Math.random() - 0.5) * 0.3), life: 1 + Math.random() * 0.5 });
+      }
+    }
+    function emitRedSmoke(pos) {
+      const smokeMat = new THREE.MeshBasicMaterial({ color: 0xff4444, transparent: true, opacity: 0.6 });
+      for (let i = 0; i < 20; i++) {
+        const sz = 0.03 + Math.random() * 0.05; const m = new THREE.Mesh(new THREE.SphereGeometry(sz, 4, 4), smokeMat.clone());
+        m.position.copy(pos); m.position.x += (Math.random() - 0.5) * 0.3; m.position.z += (Math.random() - 0.5) * 0.3; m.position.y += Math.random() * 0.2;
+        m.material.opacity = 0.4 + Math.random() * 0.4; scene.add(m);
+        smokeParticles.push({ mesh: m, vel: new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.3 + Math.random() * 0.5, (Math.random() - 0.5) * 0.3), life: 0.8 + Math.random() * 0.4 });
+      }
+    }
+
+    function pickUpItem(mesh) {
+      if (heldItem) return; if (mesh.userData.poured) return;
+      const cab = mesh.userData.originCabinet; if (!cab) return;
+      const wp = new THREE.Vector3(); mesh.getWorldPosition(wp); cab.remove(mesh); scene.add(mesh); mesh.position.copy(wp);
+      const cork = mesh.userData.cork;
+      if (cork) { const cwp = new THREE.Vector3(); cork.getWorldPosition(cwp); cab.remove(cork); scene.add(cork); cork.position.copy(cwp); }
+      heldItem = { mesh, cork, originCabinet: cab, originPos: mesh.userData.originPos.clone() };
+      crosshair.classList.add('grab'); tooltip.textContent = 'ЛКМ: стол → поставить · котёл → вылить · шкаф → вернуть'; tooltip.classList.add('visible');
+    }
+
+    function placeOnTable() {
+      if (!heldItem) return;
+      const tx = 0.8 + Math.random() * 0.5, tz = 0.2 + Math.random() * 0.6;
+      heldItem.mesh.position.set(tx, tY + 0.1, tz); heldItem.mesh.rotation.set(0, Math.random() * 6.28, 0);
+      if (heldItem.cork) { heldItem.cork.position.set(tx, tY + 0.155, tz); heldItem.cork.rotation.set(0, Math.random() * 6.28, 0); }
+      heldItem = null; crosshair.classList.remove('grab'); tooltip.textContent = '[E] — шкаф · [ЛКМ] — взять';
+    }
+
+    function returnToCabinet() {
+      if (!heldItem) return; const m = heldItem.mesh, cab = heldItem.originCabinet;
+      scene.remove(m); cab.add(m); m.position.copy(heldItem.originPos); m.rotation.set(0, 0, 0);
+      if (heldItem.cork) { scene.remove(heldItem.cork); cab.add(heldItem.cork); heldItem.cork.position.set(heldItem.originPos.x, heldItem.originPos.y + 0.105, heldItem.originPos.z || 0); heldItem.cork.rotation.set(0, 0, 0); }
+      heldItem = null; crosshair.classList.remove('grab'); tooltip.textContent = '[E] — шкаф · [ЛКМ] — взять';
+    }
+
+    function pourIntoCauldron() {
+      if (!heldItem) return; const mesh = heldItem.mesh;
+      if (!mesh.userData.ingredient) return;
+      if (state !== G.DONE) {
+        hint.textContent = '📖 Сначала прочти Книгу Рецептов!'; hint.classList.add('visible');
+        setTimeout(() => { if (state !== G.DONE) hint.classList.remove('visible'); }, 2000);
+        return;
+      }
+      if (successState) {
+        hint.textContent = '🧪 Зелье уже готово! Больше не нужно'; return;
+      }
+      const ingr = mesh.userData.ingredient;
+      const pos = new THREE.Vector3(0, caY + 0.3, 0.5);
+      if (pouredIndex < CORRECT_ORDER.length && ingr === CORRECT_ORDER[pouredIndex]) {
+        emitGreenSmoke(pos); emitGreenSmoke(pos);
+        setTimeout(() => emitGreenSmoke(pos), 200);
+        scene.remove(mesh); if (heldItem.cork) scene.remove(heldItem.cork); mesh.userData.poured = true;
+        pouredIndex++;
+        heldItem = null; crosshair.classList.remove('grab');
+        if (pouredIndex >= CORRECT_ORDER.length) {
+          successState = true;
+          infoEl.textContent = '🧪 Зелье сварено! ✨';
+          hint.textContent = '🎉 Зелье приворота готово! Баба Яга будет довольна!';
+          liq.material.color.setHex(0x88ff88); liq.material.emissive = new THREE.Color(0x44ff44); liq.material.emissiveIntensity = 0.6;
+        } else {
+          hint.textContent = `✅ ${pouredIndex}/5 — Добавь ${INGREDIENTS[CORRECT_ORDER[pouredIndex]].name}`;
+        }
+        tooltip.textContent = '[E] — шкаф · [ЛКМ] — взять';
+      } else {
+        emitRedSmoke(pos);
+        wrongPourTimer = 1.5;
+        hint.textContent = `❌ Не тот! Нужен: ${INGREDIENTS[CORRECT_ORDER[pouredIndex]].name}`;
+        scene.remove(mesh); const cab = heldItem.originCabinet;
+        cab.add(mesh); mesh.position.copy(heldItem.originPos); mesh.rotation.set(0, 0, 0);
+        if (heldItem.cork) { scene.remove(heldItem.cork); cab.add(heldItem.cork); heldItem.cork.position.set(heldItem.originPos.x, heldItem.originPos.y + 0.105, heldItem.originPos.z || 0); heldItem.cork.rotation.set(0, 0, 0); }
+        heldItem = null; crosshair.classList.remove('grab');
+        tooltip.textContent = '[E] — шкаф · [ЛКМ] — взять';
+      }
+    }
+
+    // ─── Raycasting ───────────────────────────────────────────────
+    const raycaster = new THREE.Raycaster(); raycaster.far = 3; const pointer = new THREE.Vector2();
+    let hoveredPickable = null, hoveredCauldron = false, hoveredBook = null, hoveredLetter = false;
+
+    function checkInteraction() {
+      if (!isLocked) { crosshair.classList.remove('active', 'grab'); tooltip.classList.remove('visible'); hoveredCabinet = null; hoveredPickable = null; hoveredCauldron = false; hoveredBook = null; hoveredLetter = false; return; }
+
+      pointer.set(0, 0); raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(clickableMeshes.concat(bookMeshes).concat([letterMesh]));
+      let foundCab = null, foundPickable = null, foundBook = null, foundLetter = false;
+
+      for (const hit of hits) {
+        const o = hit.object;
+        if (o === letterMesh || o.userData.isLetter) { foundLetter = true; break; }
+        let p = o.parent; while (p) { if (p === letterMesh || p.userData.isLetter) { foundLetter = true; break; } p = p.parent; }
+        if (foundLetter) break;
+        if (o.userData.isBook) { foundBook = o; break; }
+        if (o.userData.isPickable && o.parent === o.userData.originCabinet) { foundPickable = o; break; }
+        if (o.userData.isCabinetBody || o.parent?.parent?.userData?.isCabinetBody) {
+          for (const c of cabinets) { if (o.parent === c.group || o.parent?.parent === c.group || o === c.pL?.children[0] || o === c.pR?.children[0] || o.parent === c.pL || o.parent === c.pR) { foundCab = c; break; } }
+          if (foundCab) break;
+        }
+      }
+
+      if (heldItem) {
+        if (raycaster.intersectObject(cauldronTarget).length > 0 && heldItem.mesh.userData.ingredient) {
+          crosshair.classList.add('active', 'grab'); tooltip.textContent = 'ЛКМ — вылить в котёл'; tooltip.classList.add('visible');
+          hoveredCauldron = true; hoveredCabinet = null; hoveredPickable = null; hoveredBook = null; hoveredLetter = false; return;
+        }
+        if (raycaster.intersectObject(tSurf).length > 0) {
+          crosshair.classList.add('active', 'grab'); tooltip.textContent = 'ЛКМ — поставить на стол'; tooltip.classList.add('visible');
+          hoveredCabinet = null; hoveredPickable = null; hoveredCauldron = false; hoveredBook = null; hoveredLetter = false; return;
+        }
+        if (foundCab) { crosshair.classList.add('active'); tooltip.textContent = 'ЛКМ — вернуть в шкаф'; tooltip.classList.add('visible'); hoveredCabinet = foundCab; hoveredPickable = null; hoveredCauldron = false; hoveredBook = null; hoveredLetter = false; return; }
+        crosshair.classList.add('grab'); tooltip.textContent = 'Наведите на стол, котёл или шкаф'; tooltip.classList.add('visible');
+        hoveredCabinet = null; hoveredPickable = null; hoveredCauldron = false; hoveredBook = null; hoveredLetter = false; return;
+      }
+
+      if (foundLetter && state === G.WAIT_LETTER) { crosshair.classList.add('active'); tooltip.textContent = '📜 Открыть письмо'; tooltip.classList.add('visible'); hoveredLetter = true; hoveredCabinet = null; hoveredPickable = null; hoveredBook = null; return; }
+      if (foundBook && state === G.FIND_RECIPE) { crosshair.classList.add('active'); tooltip.textContent = foundBook.userData.isRecipeBook ? '📖 Открыть книгу рецептов' : '❌ Не та книга'; tooltip.classList.add('visible'); hoveredBook = foundBook; hoveredCabinet = null; hoveredPickable = null; hoveredLetter = false; return; }
+      if (foundPickable) { crosshair.classList.add('active'); crosshair.classList.remove('grab'); tooltip.textContent = `🧪 ${foundPickable.userData.ingrName} — ЛКМ взять`; tooltip.classList.add('visible'); hoveredPickable = foundPickable; hoveredCabinet = null; hoveredBook = null; hoveredLetter = false; return; }
+      if (foundCab) { crosshair.classList.add('active'); crosshair.classList.remove('grab'); tooltip.textContent = '[E] — открыть/закрыть'; tooltip.classList.add('visible'); hoveredCabinet = foundCab; hoveredPickable = null; hoveredBook = null; hoveredLetter = false; return; }
+      crosshair.classList.remove('active', 'grab'); tooltip.classList.remove('visible');
+      hoveredCabinet = null; hoveredPickable = null; hoveredCauldron = false; hoveredBook = null; hoveredLetter = false;
+    }
+
+    renderer.domElement.addEventListener('mousedown', () => {
+      if (!isLocked) return; if (pickupCooldown > 0) return;
+      if (heldItem) {
+        if (hoveredCauldron) { pourIntoCauldron(); pickupCooldown = 0.5; return; }
+        pointer.set(0, 0); raycaster.setFromCamera(pointer, camera);
+        if (raycaster.intersectObject(tSurf).length > 0) { placeOnTable(); pickupCooldown = 0.3; return; }
+        if (hoveredCabinet) { returnToCabinet(); pickupCooldown = 0.3; return; }
+        return;
+      }
+      if (hoveredLetter && state === G.WAIT_LETTER) { letterModal.classList.add('visible'); state = G.LETTER_OPEN; hint.classList.remove('visible'); controls.unlock(); return; }
+      if (hoveredBook && state === G.FIND_RECIPE) {
+        if (hoveredBook.userData.isRecipeBook) { recipeModal.classList.add('visible'); state = G.RECIPE_OPEN; hint.classList.remove('visible'); controls.unlock(); }
+        else {
+          const orig = hoveredBook.material.color.getHex();
+          hoveredBook.material.color.setHex(0xff2222); hoveredBook.material.emissive = new THREE.Color(0xff0000); hoveredBook.material.emissiveIntensity = 0.5;
+          setTimeout(() => { hoveredBook.material.color.setHex(orig); hoveredBook.material.emissive = new THREE.Color(0x000000); hoveredBook.material.emissiveIntensity = 0; }, 600);
+          hint.textContent = '❌ Не та книга! Ищи красную'; hint.classList.add('visible');
+          setTimeout(() => { if (state === G.FIND_RECIPE) hint.textContent = '📖 Поищи книгу с красной обложкой'; }, 1500);
+        }
+        return;
+      }
+      if (hoveredPickable) { pickUpItem(hoveredPickable); pickupCooldown = 0.3; }
+    });
+
+    window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+    camera.position.set(0, 1.6, 5.5); camera.lookAt(0, 1.6, 3);
+
+    // ─── Render ───────────────────────────────────────────────────
+    function render() {
+      requestAnimationFrame(render);
+      const dt = clock.getDelta();
+      const t = performance.now() / 1000;
+      if (pickupCooldown > 0) pickupCooldown -= dt;
+
+      if (isLocked) {
+        const spd = 5.5;
+        velocity.x -= velocity.x * 10 * dt; velocity.z -= velocity.z * 10 * dt;
+        dir.z = Number(keys.forward) - Number(keys.backward); dir.x = Number(keys.right) - Number(keys.left);
+        const len = Math.sqrt(dir.x * dir.x + dir.z * dir.z);
+        if (len > 0) { dir.x /= len; dir.z /= len; }
+        if (keys.forward || keys.backward) velocity.z -= dir.z * spd * dt;
+        if (keys.left || keys.right) velocity.x += dir.x * spd * dt;
+        const mx = velocity.x * dt, mz = velocity.z * dt;
+        const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
+        const right = new THREE.Vector3(); right.crossVectors(fwd, camera.up).normalize();
+        const np = camera.position.clone();
+        np.add(fwd.clone().multiplyScalar(-mz)); np.add(right.clone().multiplyScalar(mx));
+        np.x = Math.max(-rW / 2 - 2, Math.min(rW / 2 + 2, np.x));
+        np.z = Math.max(-rD / 2 + 1, Math.min(rD / 2 + 3, np.z)); np.y = 1.6;
+        camera.position.copy(np);
+
+        const dd = Math.abs(camera.position.z - rD / 2), dx = Math.abs(camera.position.x);
+        const doorShouldOpen = doorForcedOpen || (dd < 3 && dx < 2);
+        doorPivot.rotation.y += ((doorShouldOpen ? -Math.PI / 2 : 0) - doorPivot.rotation.y) * 0.05;
+        checkInteraction();
+
+        if (!introTriggered && camera.position.z < 3.5) {
+          introTriggered = true;
+          setTimeout(() => {
+            if (state === G.INIT) { state = G.RAVEN_IN; rG.visible = true; ravenEnterP = 0; doorForcedOpen = true; infoEl.textContent = '🐦 Ворон прилетает...'; }
+          }, 3000);
+        }
+      } else { crosshair.classList.remove('active', 'grab'); tooltip.classList.remove('visible'); }
+
+      switch (state) {
+        case G.RAVEN_IN:
+          ravenEnterP += dt * 0.4;
+          if (ravenEnterP >= 1) {
+            ravenEnterP = 1; state = G.RAVEN_DROP; stateTimer = 0;
+            rG.position.copy(ravenEnterPath.getPoint(1)); letterMesh.visible = true;
+            infoEl.textContent = '📜 Ворон принёс письмо!';
+          } else {
+            const p = ravenEnterPath.getPoint(ravenEnterP); rG.position.copy(p);
+            rG.lookAt(ravenEnterPath.getPoint(Math.min(ravenEnterP + 0.05, 1)));
+            rG.children.forEach(c => { if (c.geometry && c.geometry.type === 'PlaneGeometry') c.rotation.z += Math.sin(t * 8) * 0.05; });
+          }
+          break;
+        case G.RAVEN_DROP:
+          stateTimer += dt;
+          if (stateTimer > 1.0) { state = G.RAVEN_CAGE; ravenCageP = 0; infoEl.textContent = '🦅 Ворон летит в клетку...'; }
+          else letterMesh.position.y = tY + 0.12 + Math.sin(t * 4) * 0.005;
+          break;
+        case G.RAVEN_CAGE:
+          ravenCageP += dt * 0.5;
+          if (ravenCageP >= 1) {
+            ravenCageP = 1; rG.position.copy(perchWorld); rG.position.y += 0.05;
+            rG.rotation.set(0, 0, 0); rG.scale.set(0.6, 0.6, 0.6);
+            doorForcedOpen = false; state = G.WAIT_LETTER;
+            hint.textContent = '📩 Нажми на письмо, чтобы открыть'; hint.classList.add('visible');
+            infoEl.textContent = '🐦 Ворон в клетке. Открой письмо!';
+          } else { const p = ravenCagePath.getPoint(ravenCageP); rG.position.copy(p); rG.lookAt(ravenCagePath.getPoint(Math.min(ravenCageP + 0.05, 1))); }
+          break;
+        case G.DONE:
+          if (successState) {
+            liq.position.y = caY + 0.29 + Math.sin(t * 3) * 0.02;
+            liq.scale.set(1 + Math.sin(t * 4) * 0.02, 1, 1 + Math.sin(t * 4 + 1) * 0.02);
+            fireLight.intensity = 3 + Math.sin(t * 5) * 0.5 + Math.sin(t * 9) * 0.3;
+            if (Math.random() < 0.02) { const bp = new THREE.Vector3(0, caY + 0.3, 0.5); emitGreenSmoke(bp); }
+          }
+          if (wrongPourTimer > 0) {
+            wrongPourTimer -= dt;
+            if (wrongPourTimer <= 0 && pouredIndex < CORRECT_ORDER.length) {
+              hint.textContent = `🧪 Добавь ${INGREDIENTS[CORRECT_ORDER[pouredIndex]].name} (${pouredIndex}/5)`;
+            }
+          }
+          break;
+        case G.FIND_RECIPE:
+          const rot = t * 0.3;
+          rG.position.set(Math.sin(rot) * 2.5, 1.2 + Math.sin(t * 0.5) * 0.3, Math.cos(rot) * 2.5);
+          rG.lookAt(0, 1, 0.5); rG.scale.set(0.5, 0.5, 0.5);
+          rG.children.forEach(c => { if (c.geometry && c.geometry.type === 'PlaneGeometry') c.rotation.z += Math.sin(t * 10) * 0.05; });
+          break;
+      }
+
+      for (const c of cabinets) { c.pL.rotation.y += (c.targetLeft - c.pL.rotation.y) * 0.08; c.pR.rotation.y += (c.targetRight - c.pR.rotation.y) * 0.08; }
+
+      if (heldItem) {
+        const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd);
+        const pos = camera.position.clone().add(fwd.clone().multiplyScalar(0.7)); pos.y -= 0.1;
+        heldItem.mesh.position.copy(pos); heldItem.mesh.rotation.y += dt * 2;
+        if (heldItem.cork) { heldItem.cork.position.copy(pos); heldItem.cork.position.y += 0.12; }
+      }
+
+      for (let i = smokeParticles.length - 1; i >= 0; i--) {
+        const p = smokeParticles[i]; p.life -= dt;
+        if (p.life <= 0) { scene.remove(p.mesh); smokeParticles.splice(i, 1); continue; }
+        p.mesh.position.add(p.vel.clone().multiplyScalar(dt)); p.vel.y += dt * 0.1;
+        p.mesh.scale.multiplyScalar(1 + dt * 0.5); p.mesh.material.opacity = p.life * 0.6;
+      }
+
+      tail.rotation.z = Math.sin(t * 2) * 0.3;
+      for (let fi = 0; fi < flames.length; fi++) { const f = flames[fi], spd = 7 + fi * 1.3; f.scale.set(1 + Math.sin(t * spd) * 0.15, 1 + Math.sin(t * (spd - 1) + 1) * 0.15, 1 + Math.sin(t * (spd + 2) + 2) * 0.15); }
+      candleLight.intensity = 3 + Math.sin(t * 6) * 0.6; candleLight2.intensity = 2.5 + Math.sin(t * 8) * 0.5;
+      candleLight3.intensity = 1.8 + Math.sin(t * 7) * 0.4; fireLight.intensity = 2.5 + Math.sin(t * 9) * 0.8 + Math.sin(t * 13 + 2) * 0.4;
+
+      renderer.render(scene, camera);
+    }
+    render();
+    console.log('🏚️ Дом ведьмы — полный сюжет');
+  </script>
+</body>
+</html>
