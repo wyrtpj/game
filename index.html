@@ -83,6 +83,7 @@
   <script type="module">
     import * as THREE from 'three';
     import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
     function S(g, m) { const o = new THREE.Mesh(g, m); scene.add(o); return o; }
     function SG() { const g = new THREE.Group(); scene.add(g); return g; }
@@ -286,26 +287,15 @@
     const perchWorld = new THREE.Vector3(); perch.getWorldPosition(perchWorld);
 
     // ─── Cat ──────────────────────────────────────────────────────
-    const catMat = new THREE.MeshStandardMaterial({ color: 0xe8a040, roughness: 0.7 });
     const catG = new THREE.Group(); scene.add(catG);
-    const catB = S(new THREE.CapsuleGeometry(0.2, 0.28, 6, 8), catMat); catB.position.y = 0.22; catB.castShadow = true; catG.add(catB);
-    const lMat = new THREE.MeshStandardMaterial({ color: 0xd49030, roughness: 0.7 });
-    for (const [lx, lz] of [[-0.1, -0.08], [-0.1, 0.08], [0.1, -0.08], [0.1, 0.08]]) {
-      const l = S(new THREE.CylinderGeometry(0.03, 0.035, 0.09, 5), lMat); l.position.set(lx, 0.05, lz); catG.add(l);
-    }
-    const pawM = new THREE.MeshStandardMaterial({ color: 0xe8a040, roughness: 0.7 });
-    for (const side of [-0.1, 0.1]) { const paw = S(new THREE.SphereGeometry(0.04, 6, 6), pawM); paw.position.set(side, 0.01, 0.14); paw.scale.set(1, 0.45, 0.8); catG.add(paw); }
-    const cHead = S(new THREE.SphereGeometry(0.14, 8, 8), catMat); cHead.position.set(0, 0.5, 0.1); cHead.castShadow = true; catG.add(cHead);
-    const nose = S(new THREE.SphereGeometry(0.025, 6, 6), new THREE.MeshStandardMaterial({ color: 0xcc8866, roughness: 0.8 })); nose.position.set(0, 0.48, 0.22); catG.add(nose);
-    for (const side of [-0.09, 0.09]) { const ear = S(new THREE.ConeGeometry(0.05, 0.08, 4), catMat); ear.position.set(side, 0.62, 0.08); ear.rotation.x = -0.3; ear.rotation.z = side * 2; catG.add(ear); }
-    const eyeM2 = new THREE.MeshStandardMaterial({ color: 0x44cc44, emissive: 0x44cc44, emissiveIntensity: 0.6 });
-    for (const s2 of [-0.06, 0.06]) { const e = S(new THREE.SphereGeometry(0.025, 8, 8), eyeM2); e.position.set(s2, 0.52, 0.2); catG.add(e); }
-    const tail = S(new THREE.CylinderGeometry(0.015, 0.03, 0.2, 6), lMat); tail.position.set(0, 0.18, -0.22); tail.rotation.x = 0.5; tail.castShadow = true; catG.add(tail);
-    const hatM = new THREE.MeshStandardMaterial({ color: 0x1a1a2e, roughness: 0.5 });
-    const hB = S(new THREE.CylinderGeometry(0.18, 0.2, 0.02, 12), hatM); hB.position.set(0, 0.64, 0.1); catG.add(hB);
-    const hC = S(new THREE.ConeGeometry(0.12, 0.16, 12), hatM); hC.position.set(0, 0.75, 0.1); catG.add(hC);
+    const catLoader = new GLTFLoader();
+    catLoader.load('assets/black_cat.glb', (gltf) => {
+      const model = gltf.scene;
+      model.scale.set(0.6, 0.6, 0.6);
+      model.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+      catG.add(model);
+    });
     catG.position.set(-0.9, tY + 0.04, 0.5); catG.rotation.y = 0.15;
-    const CAT_START = { x: -0.9, z: 0.5 }, CAT_LETTER_P = { x: -0.5, z: 0.5 };
 
     // ─── Raven (starts hidden) ────────────────────────────────────
     const rMat2 = new THREE.MeshStandardMaterial({ color: 0x1a1a2a, roughness: 0.6, metalness: 0.2 });
